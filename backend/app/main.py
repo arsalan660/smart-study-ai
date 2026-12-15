@@ -4,17 +4,18 @@ from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
 from app.models import models  # noqa: F401
-from app.routes import auth
+from app.routes import auth, documents
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Smart Study AI API",
     description="Backend service for AI study guides and practice quizzes",
-    version="0.3.0",
+    version="0.4.0",
 )
 
 app.include_router(auth.router)
+app.include_router(documents.router)
 
 
 @app.get("/health", tags=["System"])
