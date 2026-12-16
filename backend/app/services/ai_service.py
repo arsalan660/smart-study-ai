@@ -54,3 +54,53 @@ def generate_study_guide_from_text(title: str, raw_text: str) -> StudyGuideOutpu
         raise RuntimeError("Gemini returned an empty response.")
 
     return StudyGuideOutput.model_validate_json(response.text)
+class QuizQuestion(BaseModel):
+    question: str = Field(description="Clear exam-style multiple-choice question.")
+    options: list[str] = Field(
+        min_length=4,
+        max_length=4,
+        description="Exactly 4 distinct answer choices.",
+    )
+    correct_index: int = Field(
+        ge=0,
+        le=3,
+        description="0-based index (0, 1, 2, or 3) of the correct option.",
+    )
+    explanation: str = Field(
+        description="Short explanation of why the correct answer is right."
+    )
+
+
+class QuizOutput(BaseModel):
+    questions: list[QuizQuestion] = Field(
+        description="List of generated multiple-choice questions."
+    )
+
+
+def generate_quiz_from_text(
+    title: str, raw_text: str, num_questions: int = 5
+) -> QuizOutput:
+    prompt = f"""
+    You are an expert university examiner.
+    Create {num_questions} challenging multiple-choice questions (MCQs) based strictly
+    on the following lecture material titled "{title}".
+    Each question must have exactly 4 options and one unambiguously correct answer.
+
+    Lecture Material:
+    {raw_text[:45000]}
+    """
+
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=QuizOutput,
+            temperature=0.4,
+        ),
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty quiz response.")
+
+    return QuizOutput.model_validate_json(response.text)
