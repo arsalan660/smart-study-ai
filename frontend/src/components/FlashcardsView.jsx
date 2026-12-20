@@ -1,11 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCw, Layers } from "lucide-react";
 
 export default function FlashcardsView({ concepts = [] }) {
+  const safeConcepts = Array.isArray(concepts)
+    ? concepts.filter((item) => item && typeof item === "object")
+    : [];
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
-  if (!concepts || concepts.length === 0) {
+  // Reset index if concepts list changes
+  useEffect(() => {
+    setCurrentIndex(0);
+    setIsFlipped(false);
+  }, [safeConcepts.length]);
+
+  if (safeConcepts.length === 0) {
     return (
       <div className="p-8 rounded-2xl bg-slate-900 border border-slate-800 text-center text-slate-400">
         No key concepts available to generate flashcards for this lecture.
@@ -13,16 +23,24 @@ export default function FlashcardsView({ concepts = [] }) {
     );
   }
 
-  const card = concepts[currentIndex];
+  const validIndex =
+    currentIndex >= safeConcepts.length ? 0 : currentIndex;
+  const card = safeConcepts[validIndex];
+
+  const term = card?.term || card?.concept || `Concept ${validIndex + 1}`;
+  const explanation =
+    card?.explanation || card?.definition || "No explanation available.";
 
   const handleNext = () => {
     setIsFlipped(false);
-    setCurrentIndex((prev) => (prev + 1) % concepts.length);
+    setCurrentIndex((prev) => (prev + 1) % safeConcepts.length);
   };
 
   const handlePrev = () => {
     setIsFlipped(false);
-    setCurrentIndex((prev) => (prev - 1 + concepts.length) % concepts.length);
+    setCurrentIndex(
+      (prev) => (prev - 1 + safeConcepts.length) % safeConcepts.length
+    );
   };
 
   return (
@@ -32,7 +50,7 @@ export default function FlashcardsView({ concepts = [] }) {
           <Layers className="w-4 h-4" /> Flashcards
         </span>
         <span>
-          Card {currentIndex + 1} of {concepts.length}
+          Card {validIndex + 1} of {safeConcepts.length}
         </span>
       </div>
 
@@ -48,11 +66,11 @@ export default function FlashcardsView({ concepts = [] }) {
 
         {!isFlipped ? (
           <h3 className="text-2xl font-bold text-white leading-snug">
-            {card.term}
+            {term}
           </h3>
         ) : (
           <p className="text-base text-slate-200 leading-relaxed max-w-2xl">
-            {card.explanation}
+            {explanation}
           </p>
         )}
 
