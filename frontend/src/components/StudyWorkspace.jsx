@@ -1,3 +1,4 @@
+import FlashcardsView from "./FlashcardsView";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
@@ -9,11 +10,12 @@ import {
   Sparkles,
   BookOpenCheck,
   History,
+  Layers,
 } from "lucide-react";
 import { quizzesAPI } from "../api/client";
 
 export default function StudyWorkspace({ doc, onBack }) {
-  const [activeTab, setActiveTab] = useState("guide"); // "guide" | "quiz"
+  const [activeTab, setActiveTab] = useState("guide"); // "guide" | "quiz" | "flashcards"
   const [numQuestions, setNumQuestions] = useState(5);
   const [generating, setGenerating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -81,7 +83,6 @@ export default function StudyWorkspace({ doc, onBack }) {
     try {
       const res = await quizzesAPI.submit(quizData.attempt_id, answersArray);
       setQuizResult(res.data);
-      setQuizResult(res.data);
       loadHistory();
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to submit quiz.");
@@ -122,6 +123,17 @@ export default function StudyWorkspace({ doc, onBack }) {
             }`}
           >
             <BrainCircuit className="w-4 h-4" /> Practice Quiz
+          </button>
+
+          <button
+            onClick={() => setActiveTab("flashcards")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition ${
+              activeTab === "flashcards"
+                ? "bg-indigo-600 text-white"
+                : "bg-slate-900 text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Layers className="w-4 h-4" /> Flashcards
           </button>
         </div>
       </div>
@@ -355,6 +367,7 @@ export default function StudyWorkspace({ doc, onBack }) {
               )}
             </>
           )}
+
           {/* Quiz History */}
           {history.length > 0 && (
             <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
@@ -394,6 +407,11 @@ export default function StudyWorkspace({ doc, onBack }) {
             </section>
           )}
         </div>
+      )}
+
+      {/* TAB 3: FLASHCARDS */}
+      {activeTab === "flashcards" && (
+        <FlashcardsView concepts={guide?.key_concepts || []} />
       )}
     </div>
   );
