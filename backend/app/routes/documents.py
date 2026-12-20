@@ -15,7 +15,7 @@ from app.services.auth_service import get_current_user
 
 router = APIRouter(prefix="/documents", tags=["Documents & Study Guides"])
 
-
+ 
 class StudyGuideResponse(BaseModel):
     id: uuid.UUID
     summary_markdown: str

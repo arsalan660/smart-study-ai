@@ -1,7 +1,8 @@
 import os
+import time
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 from pydantic import BaseModel, Field
 
 load_dotenv()
@@ -12,10 +13,48 @@ if not GEMINI_API_KEY:
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
+# Priority order: agar ek model high demand/busy ho to agla automatic try hoga
+MODELS_PRIORITY = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+]
+
+
+def generate_with_fallback(contents: str, config: types.GenerateContentConfig):
+    last_error = None
+    for model_name in MODELS_PRIORITY:
+        for attempt in range(2):  # Har model ko max 2 dafa try karega
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+                if response.text:
+                    return response
+                raise RuntimeError(f"{model_name} returned an empty response.")
+            except errors.APIError as e:
+                last_error = e
+                # High demand (503) ya rate limit (429): wait kar ke retry karo
+                if e.code in (429, 503):
+                    time.sleep(2 * (attempt + 1))  # 2s, phir 4s wait
+                    continue
+                # Model available/supported na ho (404): seedha agle model par jao
+                if e.code == 404:
+                    break
+                raise e
+    raise RuntimeError(
+        f"All AI models are currently busy. Please try again in a moment. ({last_error})"
+    )
+
 
 class ConceptItem(BaseModel):
     term: str = Field(description="Core concept, definition, or technical term.")
-    explanation: str = Field(description="Clear, concise explanation with a practical example.")
+    explanation: str = Field(
+        description="Clear, concise explanation with a practical example."
+    )
 
 
 class StudyGuideOutput(BaseModel):
@@ -40,8 +79,7 @@ def generate_study_guide_from_text(title: str, raw_text: str) -> StudyGuideOutpu
     {raw_text[:45000]}
     """
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+    response = generate_with_fallback(
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -50,10 +88,9 @@ def generate_study_guide_from_text(title: str, raw_text: str) -> StudyGuideOutpu
         ),
     )
 
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty response.")
-
     return StudyGuideOutput.model_validate_json(response.text)
+
+
 class QuizQuestion(BaseModel):
     question: str = Field(description="Clear exam-style multiple-choice question.")
     options: list[str] = Field(
@@ -90,8 +127,7 @@ def generate_quiz_from_text(
     {raw_text[:45000]}
     """
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+    response = generate_with_fallback(
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -99,8 +135,5 @@ def generate_quiz_from_text(
             temperature=0.4,
         ),
     )
-
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty quiz response.")
 
     return QuizOutput.model_validate_json(response.text)
