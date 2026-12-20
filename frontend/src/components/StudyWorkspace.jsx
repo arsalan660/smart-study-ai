@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   Loader2,
   Sparkles,
   BookOpenCheck,
+  History,
 } from "lucide-react";
 import { quizzesAPI } from "../api/client";
 
@@ -20,6 +21,20 @@ export default function StudyWorkspace({ doc, onBack }) {
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState([]);
+
+  const loadHistory = async () => {
+    try {
+      const res = await quizzesAPI.history(doc.id);
+      setHistory(res.data);
+    } catch {
+      setHistory([]);
+    }
+  };
+
+  useEffect(() => {
+    loadHistory();
+  }, [doc.id]);
 
   const guide = doc.study_guide;
 
@@ -66,6 +81,8 @@ export default function StudyWorkspace({ doc, onBack }) {
     try {
       const res = await quizzesAPI.submit(quizData.attempt_id, answersArray);
       setQuizResult(res.data);
+      setQuizResult(res.data);
+      loadHistory();
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to submit quiz.");
     } finally {
@@ -337,6 +354,44 @@ export default function StudyWorkspace({ doc, onBack }) {
                 </button>
               )}
             </>
+          )}
+          {/* Quiz History */}
+          {history.length > 0 && (
+            <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+              <h3 className="text-base font-semibold text-indigo-400 flex items-center gap-2">
+                <History className="w-4 h-4" /> Past Quiz Attempts ({history.length})
+              </h3>
+              <div className="divide-y divide-slate-800">
+                {history.map((item) => (
+                  <div
+                    key={item.attempt_id}
+                    className="py-3 flex items-center justify-between text-sm"
+                  >
+                    <div>
+                      <p className="text-slate-200 font-medium">
+                        {item.total_questions} Questions
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {item.attempted_at
+                          ? new Date(item.attempted_at).toLocaleString()
+                          : "Recent attempt"}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                        item.score >= 70
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : item.score >= 40
+                          ? "bg-amber-500/15 text-amber-400"
+                          : "bg-red-500/15 text-red-400"
+                      }`}
+                    >
+                      {item.score}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
         </div>
       )}

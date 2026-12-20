@@ -169,3 +169,37 @@ def submit_quiz_answers(
         total_questions=len(questions),
         feedback=feedback_list,
     )
+@router.get("/{document_id}/history")
+def get_quiz_history(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    
+    doc = (
+        db.query(Document)
+        .filter(Document.id == document_id, Document.user_id == current_user.id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    attempts = (
+        db.query(QuizAttempt)
+        .filter(
+            QuizAttempt.document_id == document_id,
+            QuizAttempt.score.isnot(None), 
+        )
+        .order_by(QuizAttempt.attempted_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "attempt_id": str(a.id),
+            "score": round(a.score, 1),
+            "total_questions": len(a.questions_json) if a.questions_json else 0,
+            "attempted_at": a.attempted_at.isoformat() if a.attempted_at else None,
+        }
+        for a in attempts
+    ]

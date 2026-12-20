@@ -51,6 +51,8 @@ export const quizzesAPI = {
 
   submit: (attemptId, answers) =>
     api.post(`/quizzes/${attemptId}/submit`, { answers }),
+  
+  history: (documentId) => api.get(`/quizzes/${documentId}/history`),
 };
 
 export default api;
