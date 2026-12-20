@@ -11,6 +11,9 @@ import {
   BookOpenCheck,
   History,
   Layers,
+  Copy,
+  Check,
+  Printer,
 } from "lucide-react";
 import { quizzesAPI } from "../api/client";
 
@@ -24,6 +27,7 @@ export default function StudyWorkspace({ doc, onBack }) {
   const [quizResult, setQuizResult] = useState(null);
   const [error, setError] = useState("");
   const [history, setHistory] = useState([]);
+  const [copied, setCopied] = useState(false);
 
   const loadHistory = async () => {
     try {
@@ -44,6 +48,41 @@ export default function StudyWorkspace({ doc, onBack }) {
     : guide?.key_concepts?.concepts || [];
   const examTips =
     guide?.exam_tips || guide?.key_concepts?.exam_tips || [];
+
+  const handleCopyMarkdown = async () => {
+    const conceptsMd = concepts
+      .map(
+        (c) =>
+          `- **${c.term || c.concept || "Concept"}**: ${
+            c.explanation || c.definition || ""
+          }`
+      )
+      .join("\n");
+
+    const tipsMd = examTips.map((t) => `- ${t}`).join("\n");
+
+    const fullMarkdown = [
+      `# ${doc.title}`,
+      "",
+      guide?.summary_markdown || "",
+      concepts.length ? `\n## Key Concepts\n${conceptsMd}` : "",
+      examTips.length ? `\n## Exam Preparation Tips\n${tipsMd}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      await navigator.clipboard.writeText(fullMarkdown);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Could not copy to clipboard.");
+    }
+  };
+
+  const handleExportPDF = () => {
+    window.print();
+  };
 
   const handleGenerateQuiz = async () => {
     setError("");
@@ -99,7 +138,7 @@ export default function StudyWorkspace({ doc, onBack }) {
   return (
     <div className="space-y-6">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800 print:hidden">
         <button
           onClick={onBack}
           className="flex items-center gap-2 text-sm text-slate-300 hover:text-white px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer"
@@ -143,7 +182,37 @@ export default function StudyWorkspace({ doc, onBack }) {
         </div>
       </div>
 
-      <h2 className="text-2xl font-bold text-slate-100">{doc.title}</h2>
+      {/* Title + Export Buttons */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold text-slate-100">{doc.title}</h2>
+
+        {activeTab === "guide" && (
+          <div className="flex items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={handleCopyMarkdown}
+              className="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" /> Copy Markdown
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPDF}
+              className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Printer className="w-3.5 h-3.5" /> Save as PDF
+            </button>
+          </div>
+        )}
+      </div>
 
       {error && (
         <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
@@ -205,7 +274,7 @@ export default function StudyWorkspace({ doc, onBack }) {
           )}
 
           {/* CTA to Generate Quiz */}
-          <div className="p-6 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-4">
+          <div className="p-6 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-4 print:hidden">
             <div>
               <h4 className="font-semibold text-indigo-300">
                 Ready to test your understanding?
@@ -415,9 +484,7 @@ export default function StudyWorkspace({ doc, onBack }) {
       )}
 
       {/* TAB 3: FLASHCARDS */}
-      {activeTab === "flashcards" && (
-        <FlashcardsView concepts={concepts} />
-      )}
+      {activeTab === "flashcards" && <FlashcardsView concepts={concepts} />}
     </div>
   );
 }
