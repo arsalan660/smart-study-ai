@@ -39,6 +39,11 @@ export default function StudyWorkspace({ doc, onBack }) {
   }, [doc.id]);
 
   const guide = doc.study_guide;
+  const concepts = Array.isArray(guide?.key_concepts)
+    ? guide.key_concepts
+    : guide?.key_concepts?.concepts || [];
+  const examTips =
+    guide?.exam_tips || guide?.key_concepts?.exam_tips || [];
 
   const handleGenerateQuiz = async () => {
     setError("");
@@ -162,13 +167,13 @@ export default function StudyWorkspace({ doc, onBack }) {
           </section>
 
           {/* Key Concepts */}
-          {guide?.key_concepts?.length > 0 && (
+          {concepts.length > 0 && (
             <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800">
               <h3 className="text-lg font-semibold text-emerald-400 mb-4">
-                Key Concepts ({guide.key_concepts.length})
+                Key Concepts ({concepts.length})
               </h3>
               <div className="grid gap-3 md:grid-cols-2">
-                {guide.key_concepts.map((item, idx) => (
+                {concepts.map((item, idx) => (
                   <div
                     key={idx}
                     className="p-4 rounded-xl bg-slate-950/70 border border-slate-800"
@@ -186,13 +191,13 @@ export default function StudyWorkspace({ doc, onBack }) {
           )}
 
           {/* Exam Tips */}
-          {guide?.exam_tips?.length > 0 && (
+          {examTips.length > 0 && (
             <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800">
               <h3 className="text-lg font-semibold text-amber-400 mb-3">
                 Exam Preparation Tips
               </h3>
               <ul className="space-y-2 text-sm text-slate-300 list-disc pl-5">
-                {guide.exam_tips.map((tip, idx) => (
+                {examTips.map((tip, idx) => (
                   <li key={idx}>{tip}</li>
                 ))}
               </ul>
@@ -411,7 +416,7 @@ export default function StudyWorkspace({ doc, onBack }) {
 
       {/* TAB 3: FLASHCARDS */}
       {activeTab === "flashcards" && (
-        <FlashcardsView concepts={guide?.key_concepts || []} />
+        <FlashcardsView concepts={concepts} />
       )}
     </div>
   );
