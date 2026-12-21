@@ -70,14 +70,7 @@ async def upload_document_and_generate_guide(
             detail="Could not extract enough readable text from this file (scanned image PDFs need OCR).",
         )
 
-    new_doc = Document(
-        user_id=current_user.id,
-        title=title,
-        raw_text=extracted_text,
-    )
-    db.add(new_doc)
-    db.flush()  # Generates new_doc.id without committing the transaction yet
-
+    # 1. Pehle AI call karo (DB transaction khule baghair)
     try:
         ai_guide = generate_study_guide_from_text(
             title=title,
@@ -85,11 +78,19 @@ async def upload_document_and_generate_guide(
             language=language,
         )
     except Exception as exc:
-        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"AI study guide generation failed: {str(exc)}",
         )
+
+    # 2. Ab ek saath DB mein save aur commit karo
+    new_doc = Document(
+        user_id=current_user.id,
+        title=title,
+        raw_text=extracted_text,
+    )
+    db.add(new_doc)
+    db.flush()
 
     new_guide = StudyGuide(
         document_id=new_doc.id,
