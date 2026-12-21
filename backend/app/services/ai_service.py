@@ -15,10 +15,11 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 # Priority order: agar ek model high demand/busy ho to agla automatic try hoga
 MODELS_PRIORITY = [
+    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
     "gemini-2.5-flash",
-    "gemini-2.0-flash",
+    
 ]
 
 
