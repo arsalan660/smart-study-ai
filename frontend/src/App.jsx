@@ -20,6 +20,7 @@ export default function App() {
   // PDF Upload states
   const [title, setTitle] = useState("");
   const [file, setFile] = useState(null);
+  const [language, setLanguage] = useState("english");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
@@ -53,10 +54,11 @@ export default function App() {
     setUploading(true);
 
     try {
-      const res = await documentsAPI.upload(title.trim(), file);
+      const res = await documentsAPI.upload(title.trim(), file, language);
       setDocs((prev) => [res.data, ...prev]);
       setTitle("");
       setFile(null);
+      setLanguage("english");
       e.target.reset();
       setSelectedDoc(res.data); // Open the newly generated study guide right away!
     } catch (err) {
@@ -73,6 +75,13 @@ export default function App() {
     setUser(null);
     setDocs([]);
     setSelectedDoc(null);
+  };
+
+  const getConceptCount = (doc) => {
+    const kc = doc.study_guide?.key_concepts;
+    if (Array.isArray(kc)) return kc.length;
+    if (Array.isArray(kc?.concepts)) return kc.concepts.length;
+    return 0;
   };
 
   if (checkingAuth) {
@@ -136,7 +145,7 @@ export default function App() {
 
               <form
                 onSubmit={handleUpload}
-                className="grid gap-4 sm:grid-cols-3 items-end"
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end"
               >
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">
@@ -151,6 +160,20 @@ export default function App() {
                     placeholder="e.g. Dart Lab Manual Topics 1-9"
                     className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    Language
+                  </label>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="english">Simple English</option>
+                    <option value="roman_urdu">Roman Urdu</option>
+                  </select>
                 </div>
 
                 <div>
@@ -216,9 +239,7 @@ export default function App() {
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
-                        <span>
-                          {doc.study_guide?.key_concepts?.length || 0} Key Concepts
-                        </span>
+                        <span>{getConceptCount(doc)} Key Concepts</span>
                         <span className="text-indigo-400 font-medium">
                           Open Study Guide & Quiz →
                         </span>

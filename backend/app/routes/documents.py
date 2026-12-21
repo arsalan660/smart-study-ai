@@ -15,7 +15,7 @@ from app.services.auth_service import get_current_user
 
 router = APIRouter(prefix="/documents", tags=["Documents & Study Guides"])
 
- 
+
 class StudyGuideResponse(BaseModel):
     id: uuid.UUID
     summary_markdown: str
@@ -54,6 +54,7 @@ def extract_text_from_upload(file: UploadFile, file_bytes: bytes) -> str:
 @router.post("/upload", response_model=DocumentWithGuideResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document_and_generate_guide(
     title: str = Form(..., min_length=2, max_length=255),
+    language: str = Form("english"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -69,7 +70,6 @@ async def upload_document_and_generate_guide(
             detail="Could not extract enough readable text from this file (scanned image PDFs need OCR).",
         )
 
-    
     new_doc = Document(
         user_id=current_user.id,
         title=title,
@@ -78,9 +78,12 @@ async def upload_document_and_generate_guide(
     db.add(new_doc)
     db.flush()  # Generates new_doc.id without committing the transaction yet
 
-    
     try:
-        ai_guide = generate_study_guide_from_text(title=title, raw_text=extracted_text)
+        ai_guide = generate_study_guide_from_text(
+            title=title,
+            raw_text=extracted_text,
+            language=language,
+        )
     except Exception as exc:
         db.rollback()
         raise HTTPException(
@@ -88,7 +91,6 @@ async def upload_document_and_generate_guide(
             detail=f"AI study guide generation failed: {str(exc)}",
         )
 
-   
     new_guide = StudyGuide(
         document_id=new_doc.id,
         summary_markdown=ai_guide.summary_markdown,

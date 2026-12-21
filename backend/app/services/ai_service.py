@@ -69,11 +69,28 @@ class StudyGuideOutput(BaseModel):
     )
 
 
-def generate_study_guide_from_text(title: str, raw_text: str) -> StudyGuideOutput:
+def generate_study_guide_from_text(
+    title: str, raw_text: str, language: str = "english"
+) -> StudyGuideOutput:
+    if language == "roman_urdu":
+        lang_instruction = (
+            "Write the explanations, summary_markdown body, and exam_tips in natural, "
+            "easy-to-understand Roman Urdu (Urdu written in English alphabet, e.g., "
+            "'Process ek running program hota hai'). Keep core technical terms and headings "
+            "in English so university students can easily relate them to exam papers."
+        )
+    else:
+        lang_instruction = (
+            "Write the entire study guide in clear, simple, student-friendly English."
+        )
+
     prompt = f"""
     You are an expert university computer science and exam preparation tutor.
     Analyze the following lecture material titled "{title}" and generate a comprehensive,
     exam-ready study guide.
+
+    Language Instruction:
+    {lang_instruction}
 
     Lecture Material:
     {raw_text[:45000]}

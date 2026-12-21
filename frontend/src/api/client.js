@@ -35,10 +35,11 @@ export const authAPI = {
 export const documentsAPI = {
   list: () => api.get("/documents/"),
 
-  upload: (title, file) => {
+  upload: (title, file, language = "english") => {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("file", file);
+    formData.append("language", language);
     return api.post("/documents/upload", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
@@ -51,7 +52,7 @@ export const quizzesAPI = {
 
   submit: (attemptId, answers) =>
     api.post(`/quizzes/${attemptId}/submit`, { answers }),
-  
+
   history: (documentId) => api.get(`/quizzes/${documentId}/history`),
 };
 
