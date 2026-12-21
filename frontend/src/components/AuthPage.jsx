@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { BookOpen, Loader2 } from "lucide-react";
+import { BookOpen, Loader2, UserCheck } from "lucide-react";
 import { authAPI } from "../api/client";
+
+const GUEST_EMAIL = "guest@smartstudy.ai";
+const GUEST_PASSWORD = "GuestPassword123!";
 
 export default function AuthPage({ onLoginSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleSubmit = async (e) => {
@@ -16,9 +20,9 @@ export default function AuthPage({ onLoginSuccess }) {
 
     try {
       if (isRegister) {
-        await authAPI.register(email, password);
+        await authAPI.register(email.trim(), password);
       }
-      const res = await authAPI.login(email, password);
+      const res = await authAPI.login(email.trim(), password);
       localStorage.setItem("token", res.data.access_token);
       onLoginSuccess();
     } catch (err) {
@@ -27,6 +31,32 @@ export default function AuthPage({ onLoginSuccess }) {
       setError(typeof msg === "string" ? msg : JSON.stringify(msg));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    setError("");
+    setGuestLoading(true);
+
+    try {
+      // Try logging in directly as Guest first
+      const res = await authAPI.login(GUEST_EMAIL, GUEST_PASSWORD);
+      localStorage.setItem("token", res.data.access_token);
+      onLoginSuccess();
+    } catch {
+      try {
+        // If Guest account doesn't exist yet, create it then log in
+        await authAPI.register(GUEST_EMAIL, GUEST_PASSWORD);
+        const res = await authAPI.login(GUEST_EMAIL, GUEST_PASSWORD);
+        localStorage.setItem("token", res.data.access_token);
+        onLoginSuccess();
+      } catch (err) {
+        const msg =
+          err.response?.data?.detail || "Guest login failed. Please try again.";
+        setError(typeof msg === "string" ? msg : JSON.stringify(msg));
+      }
+    } finally {
+      setGuestLoading(false);
     }
   };
 
@@ -85,13 +115,38 @@ export default function AuthPage({ onLoginSuccess }) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || guestLoading}
             className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {isRegister ? "Register & Sign In" : "Sign In"}
           </button>
         </form>
+
+        {/* Divider */}
+        <div className="my-5 flex items-center gap-3 text-xs text-slate-500">
+          <div className="flex-1 h-px bg-slate-800" />
+          <span>OR</span>
+          <div className="flex-1 h-px bg-slate-800" />
+        </div>
+
+        {/* Guest Mode Button */}
+        <button
+          type="button"
+          onClick={handleGuestLogin}
+          disabled={loading || guestLoading}
+          className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+        >
+          {guestLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" /> Entering Guest Mode...
+            </>
+          ) : (
+            <>
+              <UserCheck className="w-4 h-4 text-emerald-400" /> Try as Guest (No Signup)
+            </>
+          )}
+        </button>
 
         <p className="mt-5 text-center text-sm text-slate-400">
           {isRegister ? "Already have an account?" : "Don't have an account?"}{" "}
