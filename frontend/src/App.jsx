@@ -162,7 +162,7 @@ export default function App() {
                       minLength={2}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g. OS Lecture 5"
+                      placeholder="e.g. Chapter  Notes or Lecture "
                       className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -204,7 +204,7 @@ export default function App() {
                       type="text"
                       value={focusScope}
                       onChange={(e) => setFocusScope(e.target.value)}
-                      placeholder="e.g. Pages 1-15, or only Deadlocks & CPU Scheduling"
+                      placeholder="e.g. Pages 1-15, or only specific topics"
                       className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
                     />
                   </div>
