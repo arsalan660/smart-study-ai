@@ -1,4 +1,5 @@
 import io
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -34,12 +35,38 @@ class DocumentWithGuideResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-def extract_text_from_upload(file: UploadFile, file_bytes: bytes) -> str:
+def parse_page_range(focus_scope: str, total_pages: int) -> tuple[int, int] | None:
+    """
+    Agar focus_scope mein '1-15' ya 'pages 5-10' ya 'slides 1 to 20' likha ho
+    to 0-based (start_idx, end_idx) return karta hai.
+    """
+    if not focus_scope:
+        return None
+    match = re.search(r"\b(\d+)\s*(?:-|to)\s*(\d+)\b", focus_scope.lower())
+    if not match:
+        return None
+    start_page = max(1, int(match.group(1)))
+    end_page = min(total_pages, int(match.group(2)))
+    if start_page > end_page:
+        return None
+    return (start_page - 1, end_page)
+
+
+def extract_text_from_upload(
+    file: UploadFile, file_bytes: bytes, focus_scope: str = ""
+) -> str:
     filename = (file.filename or "").lower()
 
     if filename.endswith(".pdf"):
         reader = PdfReader(io.BytesIO(file_bytes))
-        pages_text = [page.extract_text() or "" for page in reader.pages]
+        total_pages = len(reader.pages)
+        page_range = parse_page_range(focus_scope, total_pages)
+        if page_range:
+            start_idx, end_idx = page_range
+            selected_pages = reader.pages[start_idx:end_idx]
+        else:
+            selected_pages = reader.pages
+        pages_text = [page.extract_text() or "" for page in selected_pages]
         return "\n".join(pages_text).strip()
 
     if filename.endswith(".txt") or filename.endswith(".md"):
@@ -55,6 +82,7 @@ def extract_text_from_upload(file: UploadFile, file_bytes: bytes) -> str:
 async def upload_document_and_generate_guide(
     title: str = Form(..., min_length=2, max_length=255),
     language: str = Form("english"),
+    focus_scope: str = Form(""),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -63,11 +91,11 @@ async def upload_document_and_generate_guide(
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-    extracted_text = extract_text_from_upload(file, file_bytes)
+    extracted_text = extract_text_from_upload(file, file_bytes, focus_scope)
     if len(extracted_text) < 50:
         raise HTTPException(
             status_code=400,
-            detail="Could not extract enough readable text from this file (scanned image PDFs need OCR).",
+            detail="Could not extract enough readable text from this file or selected page range.",
         )
 
     # 1. Pehle AI call karo (DB transaction khule baghair)
@@ -76,6 +104,7 @@ async def upload_document_and_generate_guide(
             title=title,
             raw_text=extracted_text,
             language=language,
+            focus_scope=focus_scope,
         )
     except Exception as exc:
         raise HTTPException(

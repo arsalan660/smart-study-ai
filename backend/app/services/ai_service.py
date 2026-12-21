@@ -13,9 +13,8 @@ if not GEMINI_API_KEY:
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# Priority order: agar ek model high demand/busy ho to agla automatic try hoga
+# Priority order: fastest lite models pehle
 MODELS_PRIORITY = [
-    
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
     "gemini-3.8-flash",
@@ -26,7 +25,7 @@ MODELS_PRIORITY = [
 def generate_with_fallback(contents: str, config: types.GenerateContentConfig):
     last_error = None
     for model_name in MODELS_PRIORITY:
-        for attempt in range(1):  # Har model ko max 2 dafa try karega
+        for attempt in range(1):
             try:
                 response = client.models.generate_content(
                     model=model_name,
@@ -38,11 +37,10 @@ def generate_with_fallback(contents: str, config: types.GenerateContentConfig):
                 raise RuntimeError(f"{model_name} returned an empty response.")
             except errors.APIError as e:
                 last_error = e
-                # High demand (503) ya rate limit (429): wait kar ke retry karo
+                print(f"[AI ERROR] {model_name} failed: {e.code} - {e.message}")
                 if e.code in (429, 503):
-                    time.sleep(2 * (attempt + 1))  # 2s, phir 4s wait
+                    time.sleep(1)
                     continue
-                # Model available/supported na ho (404): seedha agle model par jao
                 if e.code == 404:
                     break
                 raise e
@@ -71,7 +69,10 @@ class StudyGuideOutput(BaseModel):
 
 
 def generate_study_guide_from_text(
-    title: str, raw_text: str, language: str = "english"
+    title: str,
+    raw_text: str,
+    language: str = "english",
+    focus_scope: str = "",
 ) -> StudyGuideOutput:
     if language == "roman_urdu":
         lang_instruction = (
@@ -85,6 +86,16 @@ def generate_study_guide_from_text(
             "Write the entire study guide in clear, simple, student-friendly English."
         )
 
+    focus_instruction = ""
+    if focus_scope and focus_scope.strip():
+        focus_instruction = f"""
+    STRICT FOCUS SCOPE:
+    The student ONLY wants to study the following specific topics / pages / portion:
+    "{focus_scope.strip()}"
+    Generate the summary_markdown, key_concepts, and exam_tips STRICTLY focused on this requested scope.
+    Do NOT include unrelated topics outside this scope unless briefly needed for context.
+    """
+
     prompt = f"""
     You are an expert university computer science and exam preparation tutor.
     Analyze the following lecture material titled "{title}" and generate a comprehensive,
@@ -92,9 +103,10 @@ def generate_study_guide_from_text(
 
     Language Instruction:
     {lang_instruction}
+    {focus_instruction}
 
     Lecture Material:
-    {raw_text[:45000]}
+    {raw_text[:25000]}
     """
 
     response = generate_with_fallback(
@@ -142,7 +154,7 @@ def generate_quiz_from_text(
     Each question must have exactly 4 options and one unambiguously correct answer.
 
     Lecture Material:
-    {raw_text[:45000]}
+    {raw_text[:25000]}
     """
 
     response = generate_with_fallback(

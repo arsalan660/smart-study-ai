@@ -21,6 +21,7 @@ export default function App() {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState(null);
   const [language, setLanguage] = useState("english");
+  const [focusScope, setFocusScope] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
@@ -54,13 +55,19 @@ export default function App() {
     setUploading(true);
 
     try {
-      const res = await documentsAPI.upload(title.trim(), file, language);
+      const res = await documentsAPI.upload(
+        title.trim(),
+        file,
+        language,
+        focusScope.trim()
+      );
       setDocs((prev) => [res.data, ...prev]);
       setTitle("");
       setFile(null);
       setLanguage("english");
+      setFocusScope("");
       e.target.reset();
-      setSelectedDoc(res.data); // Open the newly generated study guide right away!
+      setSelectedDoc(res.data);
     } catch (err) {
       setUploadError(
         err.response?.data?.detail || "PDF upload failed. Ensure it has selectable text."
@@ -143,67 +150,81 @@ export default function App() {
                 </div>
               )}
 
-              <form
-                onSubmit={handleUpload}
-                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end"
-              >
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Lecture Title
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Dart Lab Manual Topics 1-9"
-                    className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
-                  />
+              <form onSubmit={handleUpload} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Lecture Title
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="e.g. OS Lecture 5"
+                      className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Language
+                    </label>
+                    <select
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="english">Simple English</option>
+                      <option value="roman_urdu">Roman Urdu</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      PDF File
+                    </label>
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      required
+                      onChange={(e) => setFile(e.target.files?.[0] || null)}
+                      className="w-full text-sm text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700 cursor-pointer"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Language
-                  </label>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
+                <div className="grid gap-4 sm:grid-cols-3 items-end">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Focus Topics / Page Range (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={focusScope}
+                      onChange={(e) => setFocusScope(e.target.value)}
+                      placeholder="e.g. Pages 1-15, or only Deadlocks & CPU Scheduling"
+                      className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={uploading}
+                    className="py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
-                    <option value="english">Simple English</option>
-                    <option value="roman_urdu">Roman Urdu</option>
-                  </select>
+                    {uploading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" /> Processing AI...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4" /> Upload & Generate
+                      </>
+                    )}
+                  </button>
                 </div>
-
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    PDF File
-                  </label>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    required
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                    className="w-full text-sm text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700 cursor-pointer"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={uploading}
-                  className="py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-                >
-                  {uploading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Processing AI...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-4 h-4" /> Upload & Generate
-                    </>
-                  )}
-                </button>
               </form>
             </section>
 

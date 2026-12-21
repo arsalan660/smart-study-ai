@@ -35,11 +35,12 @@ export const authAPI = {
 export const documentsAPI = {
   list: () => api.get("/documents/"),
 
-  upload: (title, file, language = "english") => {
+  upload: (title, file, language = "english", focusScope = "") => {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("file", file);
     formData.append("language", language);
+    formData.append("focus_scope", focusScope);
     return api.post("/documents/upload", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
