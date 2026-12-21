@@ -15,18 +15,18 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 # Priority order: agar ek model high demand/busy ho to agla automatic try hoga
 MODELS_PRIORITY = [
-    "gemini-3.8-flash",
+    
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
+    "gemini-3.8-flash",
     "gemini-2.5-flash",
-    
 ]
 
 
 def generate_with_fallback(contents: str, config: types.GenerateContentConfig):
     last_error = None
     for model_name in MODELS_PRIORITY:
-        for attempt in range(2):  # Har model ko max 2 dafa try karega
+        for attempt in range(1):  # Har model ko max 2 dafa try karega
             try:
                 response = client.models.generate_content(
                     model=model_name,
