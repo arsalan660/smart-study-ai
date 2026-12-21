@@ -12,7 +12,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.models import Document, StudyGuide, User
-from app.services.ai_service import generate_study_guide_from_text
+from app.services.ai_service import (
+    generate_study_guide_from_pdfs,
+    generate_study_guide_from_text,
+)
 from app.services.auth_service import get_current_user
 
 router = APIRouter(prefix="/documents", tags=["Documents & Study Guides"])
@@ -37,10 +40,6 @@ class DocumentWithGuideResponse(BaseModel):
 
 
 def parse_page_range(focus_scope: str, total_items: int) -> tuple[int, int] | None:
-    """
-    Agar focus_scope mein '1-15' ya 'pages 5-10' ya 'slides 1 to 20' likha ho
-    to 0-based (start_idx, end_idx) return karta hai.
-    """
     if not focus_scope:
         return None
     match = re.search(r"\b(\d+)\s*(?:-|to)\s*(\d+)\b", focus_scope.lower())
@@ -119,29 +118,46 @@ async def upload_document_and_generate_guide(
         raise HTTPException(status_code=400, detail="Please upload at least one file.")
 
     combined_parts = []
+    pdf_bytes_list = []
+
     for file in files:
         file_bytes = await file.read()
         if not file_bytes:
             continue
+        if (file.filename or "").lower().endswith(".pdf"):
+            pdf_bytes_list.append(file_bytes)
         text = extract_text_from_upload(file, file_bytes, focus_scope)
         if text:
             combined_parts.append(f"=== FILE: {file.filename} ===\n{text}")
 
     extracted_text = "\n\n".join(combined_parts).strip()
-    if len(extracted_text) < 50:
-        raise HTTPException(
-            status_code=400,
-            detail="Could not extract enough readable text from the uploaded file(s) or selected range.",
-        )
 
     # 1. Pehle AI call karo (DB transaction khule baghair)
     try:
-        ai_guide = generate_study_guide_from_text(
-            title=title,
-            raw_text=extracted_text,
-            language=language,
-            focus_scope=focus_scope,
-        )
+        if len(extracted_text) >= 50:
+            ai_guide = generate_study_guide_from_text(
+                title=title,
+                raw_text=extracted_text,
+                language=language,
+                focus_scope=focus_scope,
+            )
+            doc_raw_text = extracted_text
+        elif pdf_bytes_list:
+            # Scanned PDF fallback: seedha Gemini Vision ko bhejo
+            ai_guide = generate_study_guide_from_pdfs(
+                title=title,
+                pdf_bytes_list=pdf_bytes_list,
+                language=language,
+                focus_scope=focus_scope,
+            )
+            doc_raw_text = ai_guide.summary_markdown
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Could not extract enough readable text from the uploaded file(s) or selected range.",
+            )
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -152,7 +168,7 @@ async def upload_document_and_generate_guide(
     new_doc = Document(
         user_id=current_user.id,
         title=title,
-        raw_text=extracted_text,
+        raw_text=doc_raw_text,
     )
     db.add(new_doc)
     db.flush()

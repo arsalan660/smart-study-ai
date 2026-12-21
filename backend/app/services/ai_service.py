@@ -22,7 +22,7 @@ MODELS_PRIORITY = [
 ]
 
 
-def generate_with_fallback(contents: str, config: types.GenerateContentConfig):
+def generate_with_fallback(contents, config: types.GenerateContentConfig):
     last_error = None
     for model_name in MODELS_PRIORITY:
         for attempt in range(1):
@@ -68,12 +68,7 @@ class StudyGuideOutput(BaseModel):
     )
 
 
-def generate_study_guide_from_text(
-    title: str,
-    raw_text: str,
-    language: str = "english",
-    focus_scope: str = "",
-) -> StudyGuideOutput:
+def _build_instructions(language: str, focus_scope: str) -> tuple[str, str]:
     if language == "roman_urdu":
         lang_instruction = (
             "Write the explanations, summary_markdown body, and exam_tips in natural, "
@@ -95,6 +90,16 @@ def generate_study_guide_from_text(
     Generate the summary_markdown, key_concepts, and exam_tips STRICTLY focused on this requested scope.
     Do NOT include unrelated topics outside this scope unless briefly needed for context.
     """
+    return lang_instruction, focus_instruction
+
+
+def generate_study_guide_from_text(
+    title: str,
+    raw_text: str,
+    language: str = "english",
+    focus_scope: str = "",
+) -> StudyGuideOutput:
+    lang_instruction, focus_instruction = _build_instructions(language, focus_scope)
 
     prompt = f"""
     You are an expert university computer science and exam preparation tutor.
@@ -111,6 +116,43 @@ def generate_study_guide_from_text(
 
     response = generate_with_fallback(
         contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=StudyGuideOutput,
+            temperature=0.3,
+        ),
+    )
+
+    return StudyGuideOutput.model_validate_json(response.text)
+
+
+def generate_study_guide_from_pdfs(
+    title: str,
+    pdf_bytes_list: list[bytes],
+    language: str = "english",
+    focus_scope: str = "",
+) -> StudyGuideOutput:
+    lang_instruction, focus_instruction = _build_instructions(language, focus_scope)
+
+    prompt = f"""
+    You are an expert university exam preparation tutor.
+    The attached PDF file(s) may be scanned documents or past papers with images.
+    Read all readable content from the attached PDF(s) titled "{title}" and generate
+    a comprehensive, exam-ready study guide.
+
+    Language Instruction:
+    {lang_instruction}
+    {focus_instruction}
+    """
+
+    contents = [
+        types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf")
+        for pdf_bytes in pdf_bytes_list
+    ]
+    contents.append(prompt)
+
+    response = generate_with_fallback(
+        contents=contents,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             response_schema=StudyGuideOutput,
