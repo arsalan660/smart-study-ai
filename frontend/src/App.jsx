@@ -17,9 +17,9 @@ export default function App() {
   const [selectedDoc, setSelectedDoc] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // PDF Upload states
+  // Upload states
   const [title, setTitle] = useState("");
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [language, setLanguage] = useState("english");
   const [focusScope, setFocusScope] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -49,7 +49,7 @@ export default function App() {
 
   const handleUpload = async (e) => {
     e.preventDefault();
-    if (!file || !title.trim()) return;
+    if (files.length === 0 || !title.trim()) return;
 
     setUploadError("");
     setUploading(true);
@@ -57,20 +57,21 @@ export default function App() {
     try {
       const res = await documentsAPI.upload(
         title.trim(),
-        file,
+        files,
         language,
         focusScope.trim()
       );
       setDocs((prev) => [res.data, ...prev]);
       setTitle("");
-      setFile(null);
+      setFiles([]);
       setLanguage("english");
       setFocusScope("");
       e.target.reset();
       setSelectedDoc(res.data);
     } catch (err) {
       setUploadError(
-        err.response?.data?.detail || "PDF upload failed. Ensure it has selectable text."
+        err.response?.data?.detail ||
+          "Upload failed. Ensure your file(s) have selectable text."
       );
     } finally {
       setUploading(false);
@@ -134,14 +135,14 @@ export default function App() {
           />
         ) : (
           <div className="space-y-8">
-            {/* Upload New Lecture PDF Card */}
+            {/* Upload Lecture Files Card */}
             <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800">
               <h2 className="text-lg font-semibold mb-1 flex items-center gap-2">
                 <Upload className="w-5 h-5 text-indigo-400" />
-                Upload Lecture PDF
+                Upload Lecture Files
               </h2>
               <p className="text-xs text-slate-400 mb-4">
-                Gemini AI will extract concepts, build an exam study guide, and unlock practice quizzes.
+                Upload one or multiple PDF, PPTX, TXT, or MD files to generate a combined study guide and quiz.
               </p>
 
               {uploadError && (
@@ -162,7 +163,7 @@ export default function App() {
                       minLength={2}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g. Chapter  Notes or Lecture "
+                      placeholder="e.g. Chapter 3 Notes or Lecture 5"
                       className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -183,28 +184,36 @@ export default function App() {
 
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">
-                      PDF File
+                      Files (.pdf, .pptx, .txt, .md)
                     </label>
                     <input
                       type="file"
-                      accept="application/pdf"
+                      multiple
+                      accept=".pdf,.pptx,.txt,.md"
                       required
-                      onChange={(e) => setFile(e.target.files?.[0] || null)}
+                      onChange={(e) =>
+                        setFiles(Array.from(e.target.files || []))
+                      }
                       className="w-full text-sm text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700 cursor-pointer"
                     />
+                    {files.length > 1 && (
+                      <p className="text-xs text-indigo-400 mt-1">
+                        {files.length} files selected
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3 items-end">
                   <div className="sm:col-span-2">
                     <label className="block text-xs text-slate-400 mb-1">
-                      Focus Topics / Page Range (Optional)
+                      Focus Topics / Page or Slide Range (Optional)
                     </label>
                     <input
                       type="text"
                       value={focusScope}
                       onChange={(e) => setFocusScope(e.target.value)}
-                      placeholder="e.g. Pages 1-15, or only specific topics"
+                      placeholder="e.g. Pages 1-15, or specific topics only"
                       className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -236,7 +245,7 @@ export default function App() {
 
               {docs.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-slate-900/50 border border-dashed border-slate-800 text-center text-slate-400 text-sm">
-                  No lectures uploaded yet. Upload your first PDF above!
+                  No lectures uploaded yet. Upload your first file above!
                 </div>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">

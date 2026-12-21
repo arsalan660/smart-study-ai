@@ -20,7 +20,6 @@ export const authAPI = {
     api.post("/auth/register", { email, password }),
 
   login: (email, password) => {
-    // FastAPI OAuth2PasswordRequestForm expects x-www-form-urlencoded
     const formData = new URLSearchParams();
     formData.append("username", email);
     formData.append("password", password);
@@ -35,12 +34,17 @@ export const authAPI = {
 export const documentsAPI = {
   list: () => api.get("/documents/"),
 
-  upload: (title, file, language = "english", focusScope = "") => {
+  upload: (title, files, language = "english", focusScope = "") => {
     const formData = new FormData();
     formData.append("title", title);
-    formData.append("file", file);
     formData.append("language", language);
     formData.append("focus_scope", focusScope);
+
+    const fileList = Array.isArray(files) ? files : [files];
+    fileList.forEach((f) => {
+      if (f) formData.append("files", f);
+    });
+
     return api.post("/documents/upload", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });

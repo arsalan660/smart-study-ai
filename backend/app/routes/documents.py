@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pptx import Presentation
 from pydantic import BaseModel
 from pypdf import PdfReader
 from sqlalchemy.orm import Session
@@ -35,7 +36,7 @@ class DocumentWithGuideResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-def parse_page_range(focus_scope: str, total_pages: int) -> tuple[int, int] | None:
+def parse_page_range(focus_scope: str, total_items: int) -> tuple[int, int] | None:
     """
     Agar focus_scope mein '1-15' ya 'pages 5-10' ya 'slides 1 to 20' likha ho
     to 0-based (start_idx, end_idx) return karta hai.
@@ -45,11 +46,11 @@ def parse_page_range(focus_scope: str, total_pages: int) -> tuple[int, int] | No
     match = re.search(r"\b(\d+)\s*(?:-|to)\s*(\d+)\b", focus_scope.lower())
     if not match:
         return None
-    start_page = max(1, int(match.group(1)))
-    end_page = min(total_pages, int(match.group(2)))
-    if start_page > end_page:
+    start_num = max(1, int(match.group(1)))
+    end_num = min(total_items, int(match.group(2)))
+    if start_num > end_num:
         return None
-    return (start_page - 1, end_page)
+    return (start_num - 1, end_num)
 
 
 def extract_text_from_upload(
@@ -61,20 +62,47 @@ def extract_text_from_upload(
         reader = PdfReader(io.BytesIO(file_bytes))
         total_pages = len(reader.pages)
         page_range = parse_page_range(focus_scope, total_pages)
-        if page_range:
-            start_idx, end_idx = page_range
-            selected_pages = reader.pages[start_idx:end_idx]
-        else:
-            selected_pages = reader.pages
+        selected_pages = (
+            reader.pages[page_range[0] : page_range[1]] if page_range else reader.pages
+        )
         pages_text = [page.extract_text() or "" for page in selected_pages]
         return "\n".join(pages_text).strip()
+
+    if filename.endswith(".pptx"):
+        prs = Presentation(io.BytesIO(file_bytes))
+        total_slides = len(prs.slides)
+        slide_range = parse_page_range(focus_scope, total_slides)
+        slides_list = list(prs.slides)
+        selected_slides = (
+            slides_list[slide_range[0] : slide_range[1]] if slide_range else slides_list
+        )
+
+        slides_text = []
+        for idx, slide in enumerate(selected_slides, start=1):
+            parts = []
+            for shape in slide.shapes:
+                if shape.has_text_frame and shape.text.strip():
+                    parts.append(shape.text.strip())
+            if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+                note_text = slide.notes_slide.notes_text_frame.text.strip()
+                if note_text:
+                    parts.append(f"[Speaker Notes]: {note_text}")
+            if parts:
+                slides_text.append(f"--- Slide {idx} ---\n" + "\n".join(parts))
+        return "\n\n".join(slides_text).strip()
+
+    if filename.endswith(".ppt"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Legacy .ppt format is not supported. Please save/export it as .pptx or .pdf.",
+        )
 
     if filename.endswith(".txt") or filename.endswith(".md"):
         return file_bytes.decode("utf-8", errors="ignore").strip()
 
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Unsupported file format. Please upload a .pdf, .txt, or .md file.",
+        detail="Unsupported file format. Please upload .pdf, .pptx, .txt, or .md files.",
     )
 
 
@@ -83,19 +111,27 @@ async def upload_document_and_generate_guide(
     title: str = Form(..., min_length=2, max_length=255),
     language: str = Form("english"),
     focus_scope: str = Form(""),
-    file: UploadFile = File(...),
+    files: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    file_bytes = await file.read()
-    if not file_bytes:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if not files:
+        raise HTTPException(status_code=400, detail="Please upload at least one file.")
 
-    extracted_text = extract_text_from_upload(file, file_bytes, focus_scope)
+    combined_parts = []
+    for file in files:
+        file_bytes = await file.read()
+        if not file_bytes:
+            continue
+        text = extract_text_from_upload(file, file_bytes, focus_scope)
+        if text:
+            combined_parts.append(f"=== FILE: {file.filename} ===\n{text}")
+
+    extracted_text = "\n\n".join(combined_parts).strip()
     if len(extracted_text) < 50:
         raise HTTPException(
             status_code=400,
-            detail="Could not extract enough readable text from this file or selected page range.",
+            detail="Could not extract enough readable text from the uploaded file(s) or selected range.",
         )
 
     # 1. Pehle AI call karo (DB transaction khule baghair)
