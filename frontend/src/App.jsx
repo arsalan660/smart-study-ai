@@ -14,6 +14,11 @@ import { authAPI, documentsAPI } from "./api/client";
 export default function App() {
   const [user, setUser] = useState(null);
   const [docs, setDocs] = useState([]);
+  const [folder, setFolder] = useState("");
+  const subjects = [...new Set(docs.map((d) => d.subject || "General"))].sort();
+  const visibleDocs = folder
+    ? docs.filter((d) => (d.subject || "General") === folder)
+    : docs;
   const [selectedDoc, setSelectedDoc] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -59,9 +64,11 @@ export default function App() {
         title.trim(),
         files,
         language,
-        focusScope.trim()
+        focusScope.trim(),
+        e.currentTarget.elements.subject.value
       );
-      setDocs((prev) => [res.data, ...prev]);
+      setDocs((prev) => [res.data, ...prev.filter((d) => d.id !== res.data.id)]);
+      setFolder("");
       setTitle("");
       setFiles([]);
       setLanguage("english");
@@ -82,6 +89,7 @@ export default function App() {
     localStorage.removeItem("token");
     setUser(null);
     setDocs([]);
+    setFolder("");
     setSelectedDoc(null);
   };
 
@@ -205,7 +213,22 @@ export default function App() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3 items-end">
-                  <div className="sm:col-span-2">
+                  <label className="text-sm">
+                    Subject
+                    <input
+                      name="subject"
+                      list="subjects"
+                      maxLength={100}
+                      placeholder="General"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                    />
+                    <datalist id="subjects">
+                      {subjects.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <div>
                     <label className="block text-xs text-slate-400 mb-1">
                       Focus Topics / Page or Slide Range (Optional)
                     </label>
@@ -240,16 +263,29 @@ export default function App() {
             {/* Saved Lectures Grid */}
             <section>
               <h2 className="text-xl font-semibold mb-4">
-                Your Lectures ({docs.length})
+                Your Lectures ({visibleDocs.length})
               </h2>
+              <select
+                aria-label="Filter by subject"
+                value={folder}
+                onChange={(e) => setFolder(e.target.value)}
+                className="mb-4 max-w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+              >
+                <option value="">All subjects</option>
+                {subjects.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
 
-              {docs.length === 0 ? (
+              {visibleDocs.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-slate-900/50 border border-dashed border-slate-800 text-center text-slate-400 text-sm">
                   No lectures uploaded yet. Upload your first file above!
                 </div>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
-                  {docs.map((doc) => (
+                  {visibleDocs.map((doc) => (
                     <button
                       key={doc.id}
                       onClick={() => setSelectedDoc(doc)}

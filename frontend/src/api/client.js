@@ -34,8 +34,9 @@ export const authAPI = {
 export const documentsAPI = {
   list: () => api.get("/documents/"),
 
-  upload: (title, files, language = "english", focusScope = "") => {
+  upload: (title, files, language = "english", focusScope = "", subject = "") => {
     const formData = new FormData();
+    if (subject.trim()) formData.append("subject", subject.trim());
     formData.append("title", title);
     formData.append("language", language);
     formData.append("focus_scope", focusScope);

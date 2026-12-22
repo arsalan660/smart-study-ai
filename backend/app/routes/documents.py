@@ -1,10 +1,12 @@
+import hashlib
 import io
+import json
 import re
 import uuid
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pptx import Presentation
 from pydantic import BaseModel
 from pypdf import PdfReader
@@ -33,6 +35,7 @@ class StudyGuideResponse(BaseModel):
 class DocumentWithGuideResponse(BaseModel):
     id: uuid.UUID
     title: str
+    subject: str
     created_at: datetime
     study_guide: StudyGuideResponse | None = None
 
@@ -107,7 +110,9 @@ def extract_text_from_upload(
 
 @router.post("/upload", response_model=DocumentWithGuideResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document_and_generate_guide(
+    response: Response,
     title: str = Form(..., min_length=2, max_length=255),
+    subject: str | None = Form(None, max_length=100, pattern=r"\S"),
     language: str = Form("english"),
     focus_scope: str = Form(""),
     files: list[UploadFile] = File(...),
@@ -116,6 +121,31 @@ async def upload_document_and_generate_guide(
 ):
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one file.")
+
+    digests = []
+    for file in files:
+        digest = hashlib.sha256()
+        while chunk := await file.read(1024 * 1024):
+            digest.update(chunk)
+        digests.append(digest.digest())
+        await file.seek(0)
+
+    file_hash = (digests[0] if len(digests) == 1 else hashlib.sha256(b"".join(digests)).digest()).hex()
+    options = [language, focus_scope, [(f.filename or "").lower().split(".")[-1] for f in files]]
+    options_hash = hashlib.sha256(json.dumps(options).encode()).hexdigest()
+    user_id = current_user.id
+    cached = db.query(Document).join(Document.study_guide).filter(
+        Document.user_id == user_id,
+        Document.file_hash == file_hash,
+        Document.options_hash == options_hash,
+    ).first()
+    if cached:
+        if subject and cached.subject != subject.strip():
+            cached.subject = subject.strip()
+            db.commit()
+        response.status_code = status.HTTP_200_OK
+        return cached
+    db.rollback()
 
     combined_parts = []
     pdf_bytes_list = []
@@ -166,7 +196,10 @@ async def upload_document_and_generate_guide(
 
     # 2. Ab ek saath DB mein save aur commit karo
     new_doc = Document(
-        user_id=current_user.id,
+        user_id=user_id,
+        subject=subject.strip() if subject else "General",
+        file_hash=file_hash,
+        options_hash=options_hash,
         title=title,
         raw_text=doc_raw_text,
     )
@@ -187,14 +220,19 @@ async def upload_document_and_generate_guide(
     return new_doc
 
 
+@router.get("/subjects", response_model=list[str])
+def list_subjects(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    rows = db.query(Document.subject).filter(Document.user_id == current_user.id)
+    return [name for (name,) in rows.distinct().order_by(Document.subject)]
+
+
 @router.get("/", response_model=list[DocumentWithGuideResponse])
 def list_my_documents(
+    subject: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return (
-        db.query(Document)
-        .filter(Document.user_id == current_user.id)
-        .order_by(Document.created_at.desc())
-        .all()
-    )
+    query = db.query(Document).filter(Document.user_id == current_user.id)
+    if subject is not None:
+        query = query.filter(Document.subject == subject.strip())
+    return query.order_by(Document.created_at.desc()).all()

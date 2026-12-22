@@ -33,6 +33,9 @@ class Document(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
+    subject: Mapped[str] = mapped_column(String(100), server_default="General")
+    file_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    options_hash: Mapped[Optional[str]] = mapped_column(String(64))
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
