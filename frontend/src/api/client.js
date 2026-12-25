@@ -52,6 +52,8 @@ export const documentsAPI = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
+  ask: (documentId, question) =>
+    api.post(`/documents/${documentId}/ask`, { question }),
 };
 
 export const quizzesAPI = {

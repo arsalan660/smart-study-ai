@@ -209,3 +209,31 @@ def generate_quiz_from_text(
     )
 
     return QuizOutput.model_validate_json(response.text)
+def answer_document_question(
+    title: str,
+    context: str,
+    question: str,
+) -> str:
+    prompt = f"""
+    You are a concise, helpful university tutor.
+    Answer the student's question about the lecture titled "{title}" clearly and briefly
+    (3 to 6 short sentences or a few bullet points).
+    Base your answer primarily on the lecture material below. If the student asks about
+    a closely related concept not directly detailed in the notes, explain it simply and
+    briefly in the context of this lecture. Use simple, easy-to-understand language.
+
+    Lecture Material:
+    {context[:12000]}
+
+    Student Question:
+    {question}
+    """
+
+    response = generate_with_fallback(
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.3,
+        ),
+    )
+
+    return response.text.strip()

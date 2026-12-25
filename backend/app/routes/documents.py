@@ -5,6 +5,12 @@ import re
 import uuid
 from datetime import datetime
 from typing import Any
+from pydantic import BaseModel, Field
+from app.services.ai_service import (
+    answer_document_question,
+    generate_study_guide_from_pdfs,
+    generate_study_guide_from_text,
+)
 
 from docx import Document as DocxDocument
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
@@ -255,3 +261,41 @@ def list_my_documents(
     if subject is not None:
         query = query.filter(Document.subject == subject.strip())
     return query.order_by(Document.created_at.desc()).all()
+
+class AskDocumentRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=500)
+
+
+class AskDocumentResponse(BaseModel):
+    answer: str
+
+
+@router.post("/{document_id}/ask", response_model=AskDocumentResponse)
+def ask_about_document(
+    document_id: uuid.UUID,
+    payload: AskDocumentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc = (
+        db.query(Document)
+        .filter(Document.id == document_id, Document.user_id == current_user.id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    context = (doc.raw_text or "")[:12000]
+    try:
+        answer = answer_document_question(
+            title=doc.title,
+            context=context,
+            question=payload.question.strip(),
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to answer question: {str(exc)}",
+        )
+
+    return AskDocumentResponse(answer=answer)

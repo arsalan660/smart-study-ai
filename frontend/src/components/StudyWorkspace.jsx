@@ -14,8 +14,10 @@ import {
   Copy,
   Check,
   Printer,
+  MessageSquare,
+  Send,
 } from "lucide-react";
-import { quizzesAPI } from "../api/client";
+import { documentsAPI, quizzesAPI } from "../api/client";
 
 const focusRing =
   "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E3B341] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0B]";
@@ -53,7 +55,7 @@ const getTabClass = (active) =>
   }`;
 
 export default function StudyWorkspace({ doc, onBack }) {
-  const [activeTab, setActiveTab] = useState("guide"); // "guide" | "quiz" | "flashcards"
+  const [activeTab, setActiveTab] = useState("guide"); // "guide" | "quiz" | "flashcards" | "ask"
   const [numQuestions, setNumQuestions] = useState(5);
   const [generating, setGenerating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -63,6 +65,12 @@ export default function StudyWorkspace({ doc, onBack }) {
   const [error, setError] = useState("");
   const [history, setHistory] = useState([]);
   const [copied, setCopied] = useState(false);
+
+  // Ask AI state
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [qaMessages, setQaMessages] = useState([]); // [{ role: "user" | "ai", text }]
+  const [askError, setAskError] = useState("");
 
   const loadHistory = async () => {
     try {
@@ -170,6 +178,35 @@ export default function StudyWorkspace({ doc, onBack }) {
     }
   };
 
+  const handleAskQuestion = async (customQuestion) => {
+    const q = (customQuestion ?? question).trim();
+    if (!q || asking) return;
+
+    setAskError("");
+    setAsking(true);
+    setQuestion("");
+    setQaMessages((prev) => [...prev, { role: "user", text: q }]);
+
+    try {
+      const res = await documentsAPI.ask(doc.id, q);
+      setQaMessages((prev) => [
+        ...prev,
+        { role: "ai", text: res.data.answer },
+      ]);
+    } catch (err) {
+      setAskError(
+        err.response?.data?.detail ||
+          "Could not get an answer. Please try again."
+      );
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const quickPrompts = concepts
+    .slice(0, 3)
+    .map((c) => `Explain ${c.term || c.concept} simply`);
+
   return (
     <div className="space-y-6">
       {/* Top Bar */}
@@ -194,6 +231,15 @@ export default function StudyWorkspace({ doc, onBack }) {
             className={getTabClass(activeTab === "guide")}
           >
             <BookOpenCheck aria-hidden="true" className="h-4 w-4" /> Study Guide
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={activeTab === "ask"}
+            onClick={() => setActiveTab("ask")}
+            className={getTabClass(activeTab === "ask")}
+          >
+            <MessageSquare aria-hidden="true" className="h-4 w-4" /> Ask AI
           </button>
 
           <button
@@ -369,7 +415,119 @@ export default function StudyWorkspace({ doc, onBack }) {
         </div>
       )}
 
-      {/* TAB 2: INTERACTIVE QUIZ */}
+      {/* TAB 2: ASK AI */}
+      {activeTab === "ask" && (
+        <section className={`${cardClass} space-y-5`}>
+          <div>
+            <h2 className={sectionHeadingClass}>
+              <MessageSquare
+                aria-hidden="true"
+                className="h-5 w-5 text-[#E3B341]"
+              />
+              Ask About This Lecture
+            </h2>
+            <p className="mt-1 text-sm text-neutral-400">
+              Ask a quick question about any topic or concept from{" "}
+              <span className="font-medium text-neutral-200">{doc.title}</span>.
+            </p>
+          </div>
+
+          {/* Quick Prompt Chips */}
+          {quickPrompts.length > 0 && qaMessages.length === 0 && (
+            <div className="flex flex-wrap gap-2">
+              {quickPrompts.map((chip, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={asking}
+                  onClick={() => handleAskQuestion(chip)}
+                  className={`rounded-lg border border-[#2A2A2E] bg-[#0A0A0B] px-3 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:border-[#E3B341]/50 hover:text-[#E3B341] disabled:opacity-50 cursor-pointer ${focusRing}`}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Conversation */}
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            {qaMessages.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[#2F2F34] px-4 py-10 text-center text-sm text-neutral-500">
+                Type a question below or pick a quick topic above to get a brief explanation.
+              </div>
+            ) : (
+              qaMessages.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={`rounded-lg border p-4 text-sm leading-relaxed ${
+                    msg.role === "user"
+                      ? "border-[#E3B341]/40 bg-[#E3B341]/10 text-neutral-50"
+                      : "border-[#232326] bg-[#0A0A0B] text-neutral-300"
+                  }`}
+                >
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+                    {msg.role === "user" ? "You" : "AI Tutor"}
+                  </p>
+                  {msg.role === "ai" ? (
+                    <div className={markdownClass}>
+                      <ReactMarkdown>{msg.text}</ReactMarkdown>
+                    </div>
+                  ) : (
+                    <p className="break-words">{msg.text}</p>
+                  )}
+                </div>
+              ))
+            )}
+            {asking && (
+              <div className="flex items-center gap-2 rounded-lg border border-[#232326] bg-[#0A0A0B] p-4 text-sm text-neutral-400">
+                <Loader2 className="h-4 w-4 animate-spin text-[#E3B341]" />
+                Thinking...
+              </div>
+            )}
+          </div>
+
+          {askError && (
+            <div
+              role="alert"
+              className="break-words rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
+            >
+              {askError}
+            </div>
+          )}
+
+          {/* Input Bar */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAskQuestion();
+            }}
+            className="flex flex-col gap-2 sm:flex-row"
+          >
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask anything about this lecture..."
+              disabled={asking}
+              className="min-w-0 flex-1 rounded-lg border border-[#2A2A2E] bg-[#0A0A0B] px-3.5 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-500 transition-colors focus:border-[#E3B341] focus:outline-none focus:ring-1 focus:ring-[#E3B341] disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={asking || !question.trim()}
+              className={`${primaryButton} shrink-0`}
+            >
+              {asking ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send aria-hidden="true" className="h-4 w-4" />
+              )}
+              Ask
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* TAB 3: INTERACTIVE QUIZ */}
       {activeTab === "quiz" && (
         <div className="space-y-6">
           {!quizData ? (
@@ -581,7 +739,7 @@ export default function StudyWorkspace({ doc, onBack }) {
         </div>
       )}
 
-      {/* TAB 3: FLASHCARDS */}
+      {/* TAB 4: FLASHCARDS */}
       {activeTab === "flashcards" && <FlashcardsView concepts={concepts} />}
     </div>
   );
