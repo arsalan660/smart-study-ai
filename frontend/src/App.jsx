@@ -171,7 +171,7 @@ export default function App() {
                       minLength={2}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g. Chapter 3 Notes or Lecture 5"
+                      placeholder="e.g. Lecture or Notes"
                       className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -197,7 +197,7 @@ export default function App() {
                     <input
                       type="file"
                       multiple
-                      accept=".pdf,.pptx,.txt,.md"
+                      accept=".pdf,.docx,.pptx,.txt,.md"
                       required
                       onChange={(e) =>
                         setFiles(Array.from(e.target.files || []))

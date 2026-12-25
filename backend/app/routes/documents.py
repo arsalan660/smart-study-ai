@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from docx import Document as DocxDocument
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pptx import Presentation
 from pydantic import BaseModel
@@ -70,6 +71,24 @@ def extract_text_from_upload(
         pages_text = [page.extract_text() or "" for page in selected_pages]
         return "\n".join(pages_text).strip()
 
+    if filename.endswith(".docx"):
+        doc = DocxDocument(io.BytesIO(file_bytes))
+        parts = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+        for table in doc.tables:
+            for row in table.rows:
+                row_text = " | ".join(
+                    cell.text.strip() for cell in row.cells if cell.text.strip()
+                )
+                if row_text:
+                    parts.append(row_text)
+        return "\n".join(parts).strip()
+
+    if filename.endswith(".doc"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Legacy .doc format is not supported. Please save/export it as .docx or .pdf.",
+        )
+
     if filename.endswith(".pptx"):
         prs = Presentation(io.BytesIO(file_bytes))
         total_slides = len(prs.slides)
@@ -104,7 +123,7 @@ def extract_text_from_upload(
 
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Unsupported file format. Please upload .pdf, .pptx, .txt, or .md files.",
+        detail="Unsupported file format. Please upload .pdf, .docx, .pptx, .txt, or .md files.",
     )
 
 
