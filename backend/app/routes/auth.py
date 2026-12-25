@@ -77,7 +77,7 @@ def login_user(
 @router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def guest_login(db: Session = Depends(get_db)):
     """Creates a completely isolated temporary guest account and returns a JWT."""
-    guest_email = f"guest_{uuid.uuid4().hex[:12]}@guest.smartstudy.local"
+    guest_email = f"guest_{uuid.uuid4().hex[:12]}@guest.smartstudy.ai"
     random_password = secrets.token_urlsafe(24)
 
     new_guest = User(
