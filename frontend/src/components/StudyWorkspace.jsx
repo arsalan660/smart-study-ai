@@ -17,6 +17,41 @@ import {
 } from "lucide-react";
 import { quizzesAPI } from "../api/client";
 
+const focusRing =
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E3B341] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0B]";
+
+const primaryButton = `inline-flex items-center justify-center gap-2 rounded-lg bg-[#E3B341] px-4 py-2.5 text-sm font-semibold text-[#0A0A0B] transition-colors hover:bg-[#EDC462] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${focusRing}`;
+
+const secondaryButton = `inline-flex items-center justify-center gap-2 rounded-lg border border-[#2A2A2E] bg-[#141416] px-4 py-2.5 text-sm font-medium text-neutral-200 transition-colors hover:border-[#3F3F46] hover:bg-[#1C1C1F] cursor-pointer ${focusRing}`;
+
+const cardClass =
+  "rounded-xl border border-[#232326] bg-[#141416] p-5 sm:p-6 print:border-neutral-300 print:bg-white";
+
+const sectionHeadingClass =
+  "flex items-center gap-2.5 text-lg font-semibold tracking-tight text-neutral-50 print:text-black";
+
+// Styles rendered markdown with or without the Tailwind typography plugin.
+const markdownClass = [
+  "prose prose-invert max-w-none break-words text-sm leading-relaxed text-neutral-300 print:text-black",
+  "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+  "[&_h1]:mb-2 [&_h1]:mt-6 [&_h1]:text-lg [&_h1]:font-semibold [&_h1]:tracking-tight [&_h1]:text-neutral-50",
+  "[&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-neutral-50",
+  "[&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-neutral-50",
+  "[&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1.5 [&_li]:marker:text-neutral-500",
+  "[&_strong]:font-semibold [&_strong]:text-neutral-50 [&_a]:text-[#E3B341] [&_a]:underline [&_a]:underline-offset-4",
+  "[&_code]:rounded [&_code]:bg-[#232326] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-neutral-100",
+  "[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-[#232326] [&_pre]:bg-[#0A0A0B] [&_pre]:p-4 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
+  "[&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-[#3F3F46] [&_blockquote]:pl-4 [&_blockquote]:text-neutral-400 [&_hr]:my-6 [&_hr]:border-[#232326]",
+  "print:[&_*]:!text-black print:[&_code]:!bg-white print:[&_pre]:!bg-white",
+].join(" ");
+
+const getTabClass = (active) =>
+  `inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${focusRing} ${
+    active
+      ? "border-[#E3B341]/60 bg-[#E3B341]/10 text-[#E3B341]"
+      : "border-[#2A2A2E] bg-[#141416] text-neutral-300 hover:border-[#3F3F46] hover:text-neutral-100"
+  }`;
+
 export default function StudyWorkspace({ doc, onBack }) {
   const [activeTab, setActiveTab] = useState("guide"); // "guide" | "quiz" | "flashcards"
   const [numQuestions, setNumQuestions] = useState(5);
@@ -138,84 +173,92 @@ export default function StudyWorkspace({ doc, onBack }) {
   return (
     <div className="space-y-6">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800 print:hidden">
+      <div className="flex flex-col gap-4 border-b border-[#232326] pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between print:hidden">
         <button
+          type="button"
           onClick={onBack}
-          className="flex items-center gap-2 text-sm text-slate-300 hover:text-white px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer"
+          className={`${secondaryButton} self-start`}
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Lectures
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to Lectures
         </button>
 
-        <div className="flex items-center gap-2">
+        <div
+          role="group"
+          aria-label="Study mode"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
+        >
           <button
+            type="button"
+            aria-pressed={activeTab === "guide"}
             onClick={() => setActiveTab("guide")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition ${
-              activeTab === "guide"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-slate-200"
-            }`}
+            className={getTabClass(activeTab === "guide")}
           >
-            <BookOpenCheck className="w-4 h-4" /> Study Guide
+            <BookOpenCheck aria-hidden="true" className="h-4 w-4" /> Study Guide
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === "quiz"}
             onClick={() => setActiveTab("quiz")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition ${
-              activeTab === "quiz"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-slate-200"
-            }`}
+            className={getTabClass(activeTab === "quiz")}
           >
-            <BrainCircuit className="w-4 h-4" /> Practice Quiz
+            <BrainCircuit aria-hidden="true" className="h-4 w-4" /> Practice Quiz
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === "flashcards"}
             onClick={() => setActiveTab("flashcards")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition ${
-              activeTab === "flashcards"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-slate-200"
-            }`}
+            className={getTabClass(activeTab === "flashcards")}
           >
-            <Layers className="w-4 h-4" /> Flashcards
+            <Layers aria-hidden="true" className="h-4 w-4" /> Flashcards
           </button>
         </div>
       </div>
 
       {/* Title + Export Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-slate-100">{doc.title}</h2>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-neutral-50 sm:text-3xl print:text-black">
+          {doc.title}
+        </h1>
 
         {activeTab === "guide" && (
-          <div className="flex items-center gap-2 print:hidden">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 print:hidden">
             <button
               type="button"
               onClick={handleCopyMarkdown}
-              className="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
+              className={secondaryButton}
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied!
+                  <Check
+                    aria-hidden="true"
+                    className="h-4 w-4 text-emerald-400"
+                  />{" "}
+                  Copied!
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5" /> Copy Markdown
+                  <Copy aria-hidden="true" className="h-4 w-4" /> Copy Markdown
                 </>
               )}
             </button>
             <button
               type="button"
               onClick={handleExportPDF}
-              className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
+              className={secondaryButton}
             >
-              <Printer className="w-3.5 h-3.5" /> Save as PDF
+              <Printer aria-hidden="true" className="h-4 w-4" /> Save as PDF
             </button>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+        <div
+          role="alert"
+          className="break-words rounded-lg border border-red-500/30 bg-red-500/10 p-3.5 text-sm leading-relaxed text-red-300 print:hidden"
+        >
           {error}
         </div>
       )}
@@ -224,11 +267,12 @@ export default function StudyWorkspace({ doc, onBack }) {
       {activeTab === "guide" && (
         <div className="space-y-6">
           {/* Summary */}
-          <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800">
-            <h3 className="text-lg font-semibold text-indigo-400 mb-3 flex items-center gap-2">
-              <Sparkles className="w-5 h-5" /> Executive Summary
-            </h3>
-            <div className="prose prose-invert max-w-none text-slate-300 text-sm leading-relaxed space-y-2">
+          <section className={cardClass}>
+            <h2 className={`${sectionHeadingClass} mb-4`}>
+              <Sparkles aria-hidden="true" className="h-5 w-5 text-[#E3B341]" />{" "}
+              Executive Summary
+            </h2>
+            <div className={markdownClass}>
               <ReactMarkdown>
                 {guide?.summary_markdown || "No summary available."}
               </ReactMarkdown>
@@ -237,20 +281,23 @@ export default function StudyWorkspace({ doc, onBack }) {
 
           {/* Key Concepts */}
           {concepts.length > 0 && (
-            <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800">
-              <h3 className="text-lg font-semibold text-emerald-400 mb-4">
-                Key Concepts ({concepts.length})
-              </h3>
+            <section className={cardClass}>
+              <h2 className={`${sectionHeadingClass} mb-4`}>
+                Key Concepts
+                <span className="font-medium tabular-nums text-neutral-400">
+                  ({concepts.length})
+                </span>
+              </h2>
               <div className="grid gap-3 md:grid-cols-2">
                 {concepts.map((item, idx) => (
                   <div
                     key={idx}
-                    className="p-4 rounded-xl bg-slate-950/70 border border-slate-800"
+                    className="min-w-0 break-words rounded-lg border border-[#232326] bg-[#0A0A0B] p-4 print:break-inside-avoid print:border-neutral-300 print:bg-white"
                   >
-                    <h4 className="font-semibold text-slate-100 text-sm mb-1">
+                    <h3 className="mb-1.5 text-sm font-semibold text-neutral-50 print:text-black">
                       {item.term || item.concept || `Concept ${idx + 1}`}
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    </h3>
+                    <p className="text-sm leading-relaxed text-neutral-400 print:text-black">
                       {item.definition || item.explanation || JSON.stringify(item)}
                     </p>
                   </div>
@@ -261,11 +308,11 @@ export default function StudyWorkspace({ doc, onBack }) {
 
           {/* Exam Tips */}
           {examTips.length > 0 && (
-            <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800">
-              <h3 className="text-lg font-semibold text-amber-400 mb-3">
+            <section className={cardClass}>
+              <h2 className={`${sectionHeadingClass} mb-4`}>
                 Exam Preparation Tips
-              </h3>
-              <ul className="space-y-2 text-sm text-slate-300 list-disc pl-5">
+              </h2>
+              <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-neutral-300 marker:text-neutral-500 print:text-black">
                 {examTips.map((tip, idx) => (
                   <li key={idx}>{tip}</li>
                 ))}
@@ -274,37 +321,46 @@ export default function StudyWorkspace({ doc, onBack }) {
           )}
 
           {/* CTA to Generate Quiz */}
-          <div className="p-6 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-4 print:hidden">
+          <div
+            className={`${cardClass} flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between print:hidden`}
+          >
             <div>
-              <h4 className="font-semibold text-indigo-300">
+              <h2 className="text-base font-semibold tracking-tight text-neutral-50">
                 Ready to test your understanding?
-              </h4>
-              <p className="text-xs text-slate-400">
+              </h2>
+              <p className="mt-1 text-sm text-neutral-400">
                 Generate exam-style MCQs directly from this lecture.
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3">
               <select
+                aria-label="Number of questions"
                 value={numQuestions}
                 onChange={(e) => setNumQuestions(Number(e.target.value))}
-                className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm"
+                className="min-w-0 flex-1 rounded-lg border border-[#2A2A2E] bg-[#0A0A0B] px-3 py-2.5 text-base text-neutral-100 transition-colors hover:border-[#3F3F46] focus:border-[#E3B341] focus:outline-none focus:ring-1 focus:ring-[#E3B341] sm:flex-none sm:text-sm"
               >
                 <option value={3}>3 Questions</option>
                 <option value={5}>5 Questions</option>
                 <option value={8}>8 Questions</option>
               </select>
               <button
+                type="button"
                 onClick={handleGenerateQuiz}
                 disabled={generating}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium text-sm flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className={`${primaryButton} shrink-0`}
               >
                 {generating ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Generating...
+                    <Loader2
+                      aria-hidden="true"
+                      className="h-4 w-4 animate-spin"
+                    />{" "}
+                    Generating...
                   </>
                 ) : (
                   <>
-                    <BrainCircuit className="w-4 h-4" /> Start Quiz
+                    <BrainCircuit aria-hidden="true" className="h-4 w-4" /> Start
+                    Quiz
                   </>
                 )}
               </button>
@@ -317,40 +373,60 @@ export default function StudyWorkspace({ doc, onBack }) {
       {activeTab === "quiz" && (
         <div className="space-y-6">
           {!quizData ? (
-            <div className="p-10 rounded-2xl bg-slate-900 border border-slate-800 text-center space-y-4">
-              <BrainCircuit className="w-10 h-10 text-indigo-400 mx-auto" />
-              <h3 className="text-lg font-semibold">No Active Quiz Yet</h3>
-              <p className="text-sm text-slate-400 max-w-md mx-auto">
+            <div className="flex flex-col items-center rounded-xl border border-dashed border-[#2F2F34] px-6 py-16 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#2A2A2E] bg-[#141416]">
+                <BrainCircuit
+                  aria-hidden="true"
+                  className="h-5 w-5 text-neutral-300"
+                />
+              </div>
+              <h2 className="mt-5 text-lg font-semibold tracking-tight text-neutral-50">
+                No Active Quiz Yet
+              </h2>
+              <p className="mt-2 max-w-md break-words text-sm leading-relaxed text-neutral-400">
                 Click below to generate fresh AI multiple-choice questions for{" "}
-                <span className="text-slate-200 font-medium">{doc.title}</span>.
+                <span className="font-medium text-neutral-200">{doc.title}</span>.
               </p>
               <button
+                type="button"
                 onClick={handleGenerateQuiz}
                 disabled={generating}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium text-sm inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className={`${primaryButton} mt-6`}
               >
-                {generating && <Loader2 className="w-4 h-4 animate-spin" />}
-                {generating ? "Generating MCQs..." : "Generate 5 MCQs"}
+                {generating && (
+                  <Loader2
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin"
+                  />
+                )}
+                {generating
+                  ? "Generating MCQs..."
+                  : `Generate ${numQuestions} MCQs`}
               </button>
             </div>
           ) : (
             <>
               {/* Score Banner after Submission */}
               {quizResult && (
-                <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-4">
+                <div
+                  role="status"
+                  className={`${cardClass} flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between`}
+                >
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
+                    <p className="text-sm font-medium text-neutral-400">
                       Quiz Completed
                     </p>
-                    <h3 className="text-2xl font-bold text-white mt-1">
-                      Score: {quizResult.score_percentage}% ({quizResult.correct_count}/
-                      {quizResult.total_questions} Correct)
-                    </h3>
+                    <h2 className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-neutral-50">
+                      Score: {quizResult.score_percentage}% (
+                      {quizResult.correct_count}/{quizResult.total_questions}{" "}
+                      Correct)
+                    </h2>
                   </div>
                   <button
+                    type="button"
                     onClick={handleGenerateQuiz}
                     disabled={generating}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-medium cursor-pointer"
+                    className={`${primaryButton} shrink-0`}
                   >
                     {generating ? "Generating..." : "Take New Quiz"}
                   </button>
@@ -358,67 +434,79 @@ export default function StudyWorkspace({ doc, onBack }) {
               )}
 
               {/* Questions List */}
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {quizData.questions.map((q, qIdx) => {
                   const fb = quizResult?.feedback?.[qIdx];
                   return (
-                    <div
-                      key={qIdx}
-                      className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4"
-                    >
+                    <div key={qIdx} className={`${cardClass} space-y-4`}>
                       <div className="flex items-start justify-between gap-3">
-                        <h4 className="font-semibold text-slate-100">
-                          <span className="text-indigo-400 mr-2">
+                        <h3 className="min-w-0 break-words text-base font-semibold leading-snug text-neutral-50">
+                          <span className="mr-2 tabular-nums text-neutral-400">
                             Q{qIdx + 1}.
                           </span>
                           {q.question}
-                        </h4>
+                        </h3>
                         {fb &&
                           (fb.is_correct ? (
-                            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                            <CheckCircle2
+                              role="img"
+                              aria-label="Answered correctly"
+                              className="h-5 w-5 shrink-0 text-emerald-400"
+                            />
                           ) : (
-                            <XCircle className="w-5 h-5 text-red-400 shrink-0" />
+                            <XCircle
+                              role="img"
+                              aria-label="Answered incorrectly"
+                              className="h-5 w-5 shrink-0 text-red-400"
+                            />
                           ))}
                       </div>
 
                       <div className="space-y-2.5">
                         {q.options.map((opt, optIdx) => {
                           const isSelected = selectedAnswers[qIdx] === optIdx;
-                          let style =
-                            "bg-slate-950/60 border-slate-800 hover:border-slate-600 text-slate-300";
+                          let style = fb
+                            ? "border-[#232326] bg-[#0A0A0B] text-neutral-400 cursor-default"
+                            : "border-[#2A2A2E] bg-[#0A0A0B] text-neutral-300 hover:border-[#3F3F46] hover:text-neutral-100 cursor-pointer";
 
                           if (fb) {
                             if (optIdx === fb.correct_index) {
                               style =
-                                "bg-emerald-500/15 border-emerald-500 text-emerald-200";
+                                "border-emerald-500/60 bg-emerald-500/10 text-emerald-200 cursor-default";
                             } else if (isSelected && !fb.is_correct) {
                               style =
-                                "bg-red-500/15 border-red-500 text-red-200";
+                                "border-red-500/60 bg-red-500/10 text-red-200 cursor-default";
                             }
                           } else if (isSelected) {
                             style =
-                              "bg-indigo-600/20 border-indigo-500 text-white";
+                              "border-[#E3B341]/60 bg-[#E3B341]/10 text-neutral-50 cursor-pointer";
                           }
 
                           return (
                             <button
                               key={optIdx}
                               type="button"
+                              aria-pressed={isSelected}
                               onClick={() => handleSelectOption(qIdx, optIdx)}
-                              className={`w-full text-left p-3.5 rounded-xl border text-sm transition flex items-center gap-3 cursor-pointer ${style}`}
+                              className={`flex w-full items-center gap-3 rounded-lg border p-3.5 text-left text-sm leading-relaxed transition-colors ${focusRing} ${style}`}
                             >
-                              <span className="w-6 h-6 rounded-full border border-current flex items-center justify-center text-xs font-semibold shrink-0">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-current text-xs font-semibold">
                                 {String.fromCharCode(65 + optIdx)}
                               </span>
-                              <span>{opt}</span>
+                              <span className="min-w-0 break-words">{opt}</span>
+                              {fb && optIdx === fb.correct_index && (
+                                <span className="ml-auto shrink-0 text-xs font-medium">
+                                  Correct
+                                </span>
+                              )}
                             </button>
                           );
                         })}
                       </div>
 
                       {fb && (
-                        <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300">
-                          <span className="font-semibold text-indigo-400">
+                        <div className="break-words rounded-lg border border-[#232326] bg-[#0A0A0B] p-4 text-sm leading-relaxed text-neutral-300">
+                          <span className="font-semibold text-neutral-50">
                             Explanation:{" "}
                           </span>
                           {fb.explanation}
@@ -431,11 +519,17 @@ export default function StudyWorkspace({ doc, onBack }) {
 
               {!quizResult && (
                 <button
+                  type="button"
                   onClick={handleSubmitQuiz}
                   disabled={submitting}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className={`${primaryButton} w-full`}
                 >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {submitting && (
+                    <Loader2
+                      aria-hidden="true"
+                      className="h-4 w-4 animate-spin"
+                    />
+                  )}
                   {submitting ? "Grading Answers..." : "Submit Quiz Answers"}
                 </button>
               )}
@@ -444,33 +538,37 @@ export default function StudyWorkspace({ doc, onBack }) {
 
           {/* Quiz History */}
           {history.length > 0 && (
-            <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-              <h3 className="text-base font-semibold text-indigo-400 flex items-center gap-2">
-                <History className="w-4 h-4" /> Past Quiz Attempts ({history.length})
-              </h3>
-              <div className="divide-y divide-slate-800">
+            <section className={cardClass}>
+              <h2 className={sectionHeadingClass}>
+                <History aria-hidden="true" className="h-5 w-5 text-neutral-400" />
+                Past Quiz Attempts
+                <span className="font-medium tabular-nums text-neutral-400">
+                  ({history.length})
+                </span>
+              </h2>
+              <div className="mt-3 divide-y divide-[#232326]">
                 {history.map((item) => (
                   <div
                     key={item.attempt_id}
-                    className="py-3 flex items-center justify-between text-sm"
+                    className="flex items-center justify-between gap-4 py-3.5 text-sm last:pb-0"
                   >
                     <div>
-                      <p className="text-slate-200 font-medium">
+                      <p className="font-medium text-neutral-200">
                         {item.total_questions} Questions
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-neutral-400">
                         {item.attempted_at
                           ? new Date(item.attempted_at).toLocaleString()
                           : "Recent attempt"}
                       </p>
                     </div>
                     <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                      className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums ${
                         item.score >= 70
-                          ? "bg-emerald-500/15 text-emerald-400"
+                          ? "bg-emerald-500/10 text-emerald-400"
                           : item.score >= 40
-                          ? "bg-amber-500/15 text-amber-400"
-                          : "bg-red-500/15 text-red-400"
+                          ? "bg-[#E3B341]/10 text-[#E3B341]"
+                          : "bg-red-500/10 text-red-400"
                       }`}
                     >
                       {item.score}%
