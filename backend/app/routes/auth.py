@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import datetime
 
@@ -70,6 +71,24 @@ def login_user(
         )
 
     token = create_access_token(user.id)
+    return TokenResponse(access_token=token)
+
+
+@router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def guest_login(db: Session = Depends(get_db)):
+    """Creates a completely isolated temporary guest account and returns a JWT."""
+    guest_email = f"guest_{uuid.uuid4().hex[:12]}@guest.smartstudy.local"
+    random_password = secrets.token_urlsafe(24)
+
+    new_guest = User(
+        email=guest_email,
+        password_hash=hash_password(random_password),
+    )
+    db.add(new_guest)
+    db.commit()
+    db.refresh(new_guest)
+
+    token = create_access_token(new_guest.id)
     return TokenResponse(access_token=token)
 
 

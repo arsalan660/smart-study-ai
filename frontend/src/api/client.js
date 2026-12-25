@@ -28,6 +28,8 @@ export const authAPI = {
     });
   },
 
+  guest: () => api.post("/auth/guest"),
+
   me: () => api.get("/auth/me"),
 };
 

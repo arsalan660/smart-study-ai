@@ -2,9 +2,6 @@ import { useState } from "react";
 import { BookOpen, Loader2, UserCheck } from "lucide-react";
 import { authAPI } from "../api/client";
 
-const GUEST_EMAIL = "guest@smartstudy.ai";
-const GUEST_PASSWORD = "GuestPassword123!";
-
 export default function AuthPage({ onLoginSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
@@ -39,22 +36,13 @@ export default function AuthPage({ onLoginSuccess }) {
     setGuestLoading(true);
 
     try {
-      // Try logging in directly as Guest first
-      const res = await authAPI.login(GUEST_EMAIL, GUEST_PASSWORD);
+      const res = await authAPI.guest();
       localStorage.setItem("token", res.data.access_token);
       onLoginSuccess();
-    } catch {
-      try {
-        // If Guest account doesn't exist yet, create it then log in
-        await authAPI.register(GUEST_EMAIL, GUEST_PASSWORD);
-        const res = await authAPI.login(GUEST_EMAIL, GUEST_PASSWORD);
-        localStorage.setItem("token", res.data.access_token);
-        onLoginSuccess();
-      } catch (err) {
-        const msg =
-          err.response?.data?.detail || "Guest login failed. Please try again.";
-        setError(typeof msg === "string" ? msg : JSON.stringify(msg));
-      }
+    } catch (err) {
+      const msg =
+        err.response?.data?.detail || "Guest login failed. Please try again.";
+      setError(typeof msg === "string" ? msg : JSON.stringify(msg));
     } finally {
       setGuestLoading(false);
     }
